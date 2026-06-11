@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON SLICER // Math Blade</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for Retro-Futuristic Cyber Aesthetics -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Share Tech Mono', monospace;
+            background-color: #020306;
+            user-select: none;
+            overflow: hidden;
+            touch-action: none; /* Prevents default zooming/scrolling on mobile */
+        }
+        .header-font {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* Custom Neon Glows */
+        .neon-border-cyan {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.4), inset 0 0 10px rgba(6, 182, 212, 0.1);
+            border: 1px solid rgba(6, 182, 212, 0.7);
+        }
+        .neon-border-pink {
+            box-shadow: 0 0 15px rgba(236, 72, 153, 0.4), inset 0 0 10px rgba(236, 72, 153, 0.1);
+            border: 1px solid rgba(236, 72, 153, 0.7);
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 8px rgba(6, 182, 212, 0.8);
+        }
+        .neon-text-green {
+            text-shadow: 0 0 8px rgba(34, 197, 94, 0.8);
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 8px rgba(236, 72, 153, 0.8);
+        }
+        .neon-text-amber {
+            text-shadow: 0 0 8px rgba(245, 158, 11, 0.8);
+        }
+        /* Grid Scanline Overlay */
+        .scanlines {
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.3) 50%
+            );
+            background-size: 100% 4px;
+            z-index: 50;
+        }
+        /* Screen shake animation */
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(-4px, 3px); }
+            20%, 40%, 60%, 80% { transform: translate(4px, -3px); }
+        }
+        .shake-active {
+            animation: shake 0.2s ease-in-out;
+        }
+        /* Screen damage red flash */
+        @keyframes flashRed {
+            0%, 100% { background-color: rgba(239, 68, 68, 0); }
+            50% { background-color: rgba(239, 68, 68, 0.2); }
+        }
+        .flash-active {
+            animation: flashRed 0.3s ease-out;
+        }
+        /* Time dilation / matrix freeze screen filter overlay */
+        .time-dilation-filter {
+            background-color: rgba(6, 182, 212, 0.08);
+            box-shadow: inset 0 0 80px rgba(6, 182, 212, 0.3);
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen text-slate-100 relative flex flex-col items-center justify-center p-2 md:p-4">
+
+    <!-- Scanline Filter & Special Visual FX Layers -->
+    <div class="scanlines absolute inset-0 pointer-events-none"></div>
+    <div id="flash-layer" class="absolute inset-0 pointer-events-none z-30"></div>
+    <div id="dilation-layer" class="absolute inset-0 pointer-events-none z-30 time-dilation-filter opacity-0"></div>
+
+    <!-- Main Game Cabinet Frame -->
+    <div id="arcade-cabinet" class="relative z-20 w-full max-w-lg h-full max-h-[850px] bg-slate-950/90 border-2 border-slate-800 rounded-3xl overflow-hidden flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.9)]">
+        
+        <!-- Cabinet Header -->
+        <div class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex justify-between items-center shrink-0">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+                <span class="text-xs tracking-widest text-slate-400 font-bold header-font">MATRIX_RUNNER::v8.0</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="toggleMusic()" id="music-btn" class="text-[10px] bg-slate-950 border border-purple-500/30 hover:border-purple-400 text-purple-400 px-2 py-1 rounded transition duration-150 tracking-wider">
+                    BEATS: OFF
+                </button>
+                <button onclick="toggleSound()" id="sound-btn" class="text-[10px] bg-slate-950 border border-cyan-500/30 hover:border-cyan-400 text-cyan-400 px-2 py-1 rounded transition duration-150 tracking-wider">
+                    SFX: ON
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= START SCREEN ================= -->
+        <div id="start-screen" class="flex-1 flex flex-col justify-between p-6 overflow-y-auto">
+            <div class="text-center my-auto shrink-0 space-y-3">
+                <div class="inline-block bg-cyan-950/40 border border-cyan-500/50 px-3 py-1 rounded-full text-[10px] tracking-widest text-cyan-400 mb-2 header-font animate-pulse">
+                    CYBERNETIC ARITHMETIC FORCE
+                </div>
+                <h1 class="header-font text-5xl md:text-6xl font-black tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-pink-500 to-amber-400 drop-shadow-lg leading-none">
+                    NEON SLICER
+                </h1>
+                <p class="text-xs text-cyan-300 tracking-widest uppercase">SLICE THE MATRIX. DEFEND THE GRID.</p>
+            </div>
+
+            <!-- Blade Customization Shop -->
+            <div class="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl my-4">
+                <div class="text-xs font-bold text-amber-400 mb-2 tracking-wider header-font uppercase flex justify-between items-center">
+                    <span>SWORD TRAIL MODULES:</span>
+                    <span id="highest-record" class="text-[10px] text-slate-400">HIGH SCORE: 0</span>
+                </div>
+                <div class="grid grid-cols-4 gap-2">
+                    <button onclick="selectBlade('cyan')" id="btn-blade-cyan" class="bg-slate-950 border-2 border-cyan-500 p-2 rounded-xl flex flex-col items-center gap-1">
+                        <div class="w-full h-1 bg-cyan-400 rounded-full shadow-[0_0_8px_#00f0ff]"></div>
+                        <span class="text-[8px] text-cyan-400 uppercase font-bold mt-1">CYAN</span>
+                    </button>
+                    <button onclick="selectBlade('pink')" id="btn-blade-pink" class="bg-slate-950 border border-slate-800 p-2 rounded-xl flex flex-col items-center gap-1">
+                        <div class="w-full h-1 bg-pink-500 rounded-full"></div>
+                        <span class="text-[8px] text-slate-500 uppercase font-bold mt-1">PINK</span>
+                    </button>
+                    <button onclick="selectBlade('gold')" id="btn-blade-gold" class="bg-slate-950 border border-slate-800 p-2 rounded-xl flex flex-col items-center gap-1 opacity-50" title="Unlocks at 200 Score">
+                        <div class="w-full h-1 bg-yellow-400 rounded-full"></div>
+                        <span class="text-[8px] text-slate-500 uppercase font-bold mt-1">GOLD</span>
+                    </button>
+                    <button onclick="selectBlade('rainbow')" id="btn-blade-rainbow" class="bg-slate-950 border border-slate-800 p-2 rounded-xl flex flex-col items-center gap-1 opacity-50" title="Unlocks at 500 Score">
+                        <div class="w-full h-1 bg-gradient-to-r from-red-500 via-green-400 to-blue-500 rounded-full"></div>
+                        <span class="text-[8px] text-slate-500 uppercase font-bold mt-1">RAINBOW</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Start Action Buttons -->
+            <div class="space-y-3">
+                <button onclick="startGame()" class="w-full bg-gradient-to-r from-cyan-500 via-purple-500 to-pink-500 hover:from-cyan-400 hover:to-pink-400 text-slate-950 font-black text-lg py-4 rounded-2xl transition duration-150 uppercase tracking-widest header-font shadow-[0_0_25px_rgba(168,85,247,0.4)]">
+                    INITIALIZE ARENA
+                </button>
+                <button onclick="showInstructions()" class="w-full bg-slate-900 border border-slate-800 text-slate-400 hover:text-cyan-400 text-xs py-2.5 rounded-xl transition duration-150 tracking-widest uppercase font-bold">
+                    OPERATIONAL DIRECTIVES
+                </button>
+            </div>
+
+            <div class="text-center text-[10px] text-slate-600 mt-6">
+                SWIPE TO SLICE // MISS 1 BLOCK = LOSE 1 LIFE // UNDER-18 COGNITIVE REACTION
+            </div>
+        </div>
+
+        <!-- ================= INSTRUCTIONS SCREEN ================= -->
+        <div id="instructions-screen" class="hidden flex-1 flex flex-col justify-between p-4 overflow-y-auto">
+            <div class="bg-slate-900/95 border border-cyan-500/40 p-5 rounded-2xl neon-border-cyan backdrop-blur-md my-auto space-y-4">
+                <h2 class="header-font text-xl font-bold text-cyan-400 text-center tracking-widest">NEON SYSTEM RULES</h2>
+                
+                <div class="space-y-3 text-slate-300 text-xs leading-relaxed">
+                    <p class="flex gap-2"><strong class="text-cyan-300 shrink-0">1. BOOT DIAGNOSTICS:</strong> Solve 3 swift Year 6 math calculations to calibrate your plasma blade and power up the interface.</p>
+                    <p class="flex gap-2"><strong class="text-amber-400 shrink-0">2. HIGH REACTION SLICING:</strong> Cyber equations and numbers fly into orbit. Click and drag or slide your finger across them to slice.</p>
+                    <p class="flex gap-2"><strong class="text-yellow-400 shrink-0">3. CHRONOS CORES:</strong> Slice rare golden spinning power-up blocks to trigger Matrix Time-Dilation, slowing everything down!</p>
+                    <p class="flex gap-2"><strong class="text-red-500 shrink-0">4. DROP FAILURE:</strong> Letting a block fall past the bottom boundary triggers diagnostic shock and subtracts 1 shield point!</p>
+                    <p class="flex gap-2"><strong class="text-pink-400 shrink-0">5. SYSTEM REBOOT:</strong> Slicing fills the Freeze progress bar. At 100%, the matrix freezes! Answer a fast math prompt under 8 seconds to revive lost shield points.</p>
+                </div>
+
+                <div class="pt-2 flex justify-center">
+                    <button onclick="closeInstructions()" class="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-bold text-xs px-6 py-2.5 rounded-lg transition duration-150 uppercase tracking-widest header-font">
+                        ACKNOWLEDGE DIRECTIVE
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= INITIAL BOOT DECRYPT OVERLAY ================= -->
+        <div id="initial-boot-overlay" class="hidden absolute inset-0 z-40 bg-slate-950/98 flex flex-col justify-between p-6 overflow-y-auto">
+            <div class="text-center space-y-1">
+                <div class="text-[10px] text-cyan-400 tracking-widest uppercase header-font animate-pulse">PRE-GRID SYNC DETECTED</div>
+                <h2 class="header-font text-2xl font-black text-slate-200">BLADE INITIAL CALIBRATION</h2>
+                <p class="text-xs text-slate-400">Unlock weapon containment field: Synchronize <span id="initial-stage-text" class="text-cyan-400 font-bold">0 / 3</span> modules</p>
+            </div>
+
+            <!-- Calibration bar -->
+            <div class="my-4 bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-center justify-between gap-3">
+                <span class="text-[9px] text-cyan-400 tracking-widest font-bold uppercase shrink-0 header-font">SYNC PROGRESS:</span>
+                <div class="flex-1 bg-slate-950 h-3 rounded-full border border-slate-800 p-[1px] overflow-hidden">
+                    <div id="boot-energy-bar" class="bg-gradient-to-r from-cyan-500 to-purple-500 h-full w-[0%]" style="transition: width 0.3s ease;"></div>
+                </div>
+                <span id="boot-energy-text" class="text-xs font-bold text-slate-300 w-10 text-right">0%</span>
+            </div>
+
+            <!-- Quiz prompt -->
+            <div class="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl flex-1 flex flex-col justify-center space-y-4">
+                <div id="initial-question-prompt" class="text-sm text-center font-bold text-pink-400 tracking-wide header-font uppercase">
+                    Loading System Matrix...
+                </div>
+                <div class="grid grid-cols-2 gap-2" id="initial-options-box">
+                    <!-- Options buttons -->
+                </div>
+            </div>
+
+            <div class="text-center text-[10px] text-slate-500 mt-4">
+                SECURE HARDWARE // AUTH CODE ENCRYPTION ACTIVE
+            </div>
+        </div>
+
+        <!-- ================= MID-GAME MATRIX FREEZE REBOOT OVERLAY ================= -->
+        <div id="mid-game-freeze-overlay" class="hidden absolute inset-0 z-40 bg-slate-950/90 flex flex-col justify-center p-6 backdrop-blur-sm">
+            <div class="bg-slate-900/95 border border-amber-500/50 rounded-2xl p-5 neon-border-cyan space-y-4 text-center">
+                <div class="inline-block bg-amber-400/10 border border-amber-400 text-amber-400 text-[10px] font-black px-3 py-0.5 rounded-full header-font tracking-widest animate-pulse">
+                    ⚡ NEON REBOOT PROTOCOL ⚡
+                </div>
+                <div>
+                    <h3 class="header-font text-base text-slate-100 font-extrabold uppercase">DECRYPT TO REGEN SHIELDS</h3>
+                    <p class="text-[10px] text-slate-400 mt-0.5">GRID ENCRYPT SEQUENCE DANGER: <span id="midgame-timer" class="text-amber-400 font-bold">8s</span></p>
+                </div>
+
+                <div id="midgame-question-prompt" class="text-sm font-black text-cyan-400 tracking-wide header-font py-2 border-y border-slate-800 uppercase">
+                    Calculating Emergency System Values...
+                </div>
+
+                <div class="grid grid-cols-2 gap-2" id="midgame-options-box">
+                    <!-- Options filled dynamically -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= MAIN GAME SCREEN ================= -->
+        <div id="game-screen" class="hidden flex-1 flex flex-col justify-between p-3 relative overflow-hidden">
+            
+            <!-- Stats Dashboard HUD -->
+            <div class="grid grid-cols-3 gap-2 bg-slate-900/80 border border-slate-800 p-2.5 rounded-xl backdrop-blur-sm shrink-0 text-center">
+                <div class="flex flex-col justify-center items-center">
+                    <span class="text-[8px] text-slate-500 uppercase font-bold leading-none">SHIELD RECOVERY</span>
+                    <div id="hud-lives-container" class="flex gap-1 mt-1.5">
+                        <!-- Lives Hearts -->
+                    </div>
+                </div>
+                <div class="flex flex-col items-center justify-center border-x border-slate-800">
+                    <span class="text-[8px] text-slate-500 uppercase font-bold leading-none">SCORE</span>
+                    <span id="score-display" class="text-sm font-black text-emerald-400 header-font tracking-wide mt-0.5">0000</span>
+                </div>
+                <div class="flex flex-col items-center justify-center">
+                    <span class="text-[8px] text-slate-500 uppercase font-bold leading-none">FREEZE PROGRESS</span>
+                    <div class="w-full bg-slate-950 h-2 rounded-full border border-slate-800 overflow-hidden mt-1.5 p-[1px]">
+                        <div id="hud-freeze-bar" class="bg-cyan-400 h-full w-0 shadow-[0_0_8px_#22d3ee]" style="transition: width 0.3s ease;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Core Canvas Playing Arena -->
+            <div id="play-matrix" class="relative flex-1 bg-slate-950 border border-slate-900 rounded-xl overflow-hidden shadow-2xl mt-3">
+                <canvas id="game-canvas" class="absolute inset-0 w-full h-full block z-10"></canvas>
+            </div>
+        </div>
+
+        <!-- ================= GAME OVER SCREEN ================= -->
+        <div id="game-over-screen" class="hidden flex-1 flex-col justify-between p-4 overflow-y-auto">
+            <div class="text-center my-auto space-y-6">
+                <div>
+                    <h2 class="header-font text-3xl font-black text-red-500 neon-text-pink animate-pulse tracking-widest">SYSTEM DISRUPTED</h2>
+                    <p class="text-[10px] text-slate-400 mt-1 uppercase tracking-wider">Shield structures fully offline. Reboot matrix.</p>
+                </div>
+
+                <div class="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl max-w-sm mx-auto space-y-3 text-left">
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+                        <span class="text-xs text-slate-400 uppercase tracking-wider">CODES SLICED</span>
+                        <span id="final-score" class="text-xl font-bold text-emerald-400 header-font">0000</span>
+                    </div>
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+                        <span class="text-xs text-slate-400 uppercase tracking-wider">MAX COMBO RUN</span>
+                        <span id="final-combo" class="text-xl font-bold text-yellow-400 header-font">x0</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-slate-400 uppercase tracking-wider">PERSONAL HIGH RECORD</span>
+                        <span id="high-score" class="text-xl font-bold text-cyan-400 header-font">0000</span>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <button onclick="restartGame()" class="w-full max-w-xs bg-gradient-to-r from-cyan-500 to-amber-500 hover:from-cyan-400 hover:to-amber-400 text-slate-950 font-bold py-3 px-6 rounded-xl transition duration-150 uppercase tracking-widest header-font shadow-lg">
+                        BOOT NEW MATRIX RUN
+                    </button>
+                    <br>
+                    <button onclick="goToMenu()" class="text-slate-500 hover:text-slate-300 text-xs tracking-wider uppercase transition">
+                        RETURN TO SECTOR HUB
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ================= JAVASCRIPT GAME LOGIC ================= -->
+    <script>
+        // --- GAME STATE VARIABLES ---
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let lives = 3; 
+        let freezeProgress = 0; 
+        let gameActive = false;
+        let soundEnabled = true;
+        let musicEnabled = false;
+        let selectedBladeColor = 'cyan';
+        
+        let initialBootSolvedCount = 0;
+        let initialBootTarget = 3;
+        let activeQuestionData = null;
+
+        let midgameTimerVal = 8;
+        let midgameTimerId = null;
+        let highestRecord = 0;
+
+        // Overhaul Time Dilation / Matrix Freeze Slow Motion state
+        let timeScale = 1.0; 
+        let dilationTimerId = null;
+
+        // Load record if exists
+        try {
+            const savedHighScore = localStorage.getItem('neon_slicer_highscore');
+            if (savedHighScore) {
+                highestRecord = parseInt(savedHighScore, 10);
+            }
+        } catch(e) {}
+
+        // Canvas Setup
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        let playMatrix = document.getElementById('play-matrix');
+
+        // Dynamic Entity arrays
+        let flyObjects = [];
+        let particles = [];
+        let shards = []; // Individual tumbling poly-mesh fragments
+        let swipeTrail = [];
+
+        // Audio Context Setup
+        let audioCtx = null;
+        let synthIntervalId = null;
+        let melodyStep = 0;
+
+        // Elegant pentatonic frequency scale for musical slicing combos
+        const pentatonicScale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00];
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        // Web Audio Synthesizer: Procedural Cyberspace Soundtrack
+        function playProceduralMusic() {
+            if (!musicEnabled) return;
+            initAudio();
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            let beatStep = 0;
+            // Synthesize loop of pulsing cyber bass notes
+            const notes = [110, 110, 130, 110, 146, 130, 98, 110]; 
+
+            synthIntervalId = setInterval(() => {
+                if (!musicEnabled || !gameActive) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+                    
+                    osc.type = 'sawtooth';
+                    // Pitches are altered dynamically under Slow Motion Time Dilation!
+                    const currentFreq = notes[beatStep % notes.length] * (timeScale < 1.0 ? 0.75 : 1.0);
+                    osc.frequency.setValueAtTime(currentFreq, now);
+                    
+                    // Filter down low pass for a smooth techno synth sound
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(timeScale < 1.0 ? 150 : 250, now);
+
+                    gainNode.gain.setValueAtTime(0.04, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+                    osc.connect(filter);
+                    filter.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    
+                    osc.start();
+                    osc.stop(now + 0.4);
+                    beatStep++;
+                } catch (e) {}
+            }, 400);
+        }
+
+        function stopProceduralMusic() {
+            if (synthIntervalId) {
+                clearInterval(synthIntervalId);
+                synthIntervalId = null;
+            }
+        }
+
+        function toggleMusic() {
+            musicEnabled = !musicEnabled;
+            const btn = document.getElementById('music-btn');
+            if (musicEnabled) {
+                btn.innerText = 'BEATS: ON';
+                btn.classList.add('text-green-400', 'border-green-500/30');
+                btn.classList.remove('text-purple-400', 'border-purple-500/30');
+                if (gameActive) {
+                    playProceduralMusic();
+                }
+            } else {
+                btn.innerText = 'BEATS: OFF';
+                btn.classList.remove('text-green-400', 'border-green-500/30');
+                btn.classList.add('text-purple-400', 'border-purple-500/30');
+                stopProceduralMusic();
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            initAudio();
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            try {
+                const now = audioCtx.currentTime;
+                
+                if (type === 'slice_correct') {
+                    // Overhauled: Synthesize custom musical frequencies along the pentatonic scale!
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc.type = 'sine';
+                    const pitchIndex = melodyStep % pentatonicScale.length;
+                    const pitch = pentatonicScale[pitchIndex] * (timeScale < 1.0 ? 0.8 : 1.0);
+                    osc.frequency.setValueAtTime(pitch, now);
+                    
+                    // Simple slide up
+                    osc.frequency.exponentialRampToValueAtTime(pitch * 1.5, now + 0.12);
+                    
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.start();
+                    osc.stop(now + 0.18);
+                    
+                    melodyStep++;
+                } 
+                else if (type === 'slice_wrong') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.linearRampToValueAtTime(40, now + 0.25);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(now + 0.25);
+                } 
+                else if (type === 'dilation_start') {
+                    // Cyber space warping drop sound
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(400, now);
+                    osc.frequency.exponentialRampToValueAtTime(80, now + 0.5);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(now + 0.5);
+                }
+                else if (type === 'laser_miss') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(100, now + 0.08);
+                    gain.gain.setValueAtTime(0.04, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(now + 0.08);
+                }
+                else if (type === 'energy_boot') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.35);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(now + 0.35);
+                }
+                else if (type === 'freeze_alert') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(600, now);
+                    osc.frequency.setValueAtTime(300, now + 0.12);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(now + 0.4);
+                }
+            } catch (err) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-btn');
+            if (soundEnabled) {
+                btn.innerText = 'SFX: ON';
+                btn.classList.add('text-cyan-400');
+                btn.classList.remove('text-slate-500');
+            } else {
+                btn.innerText = 'SFX: OFF';
+                btn.classList.remove('text-cyan-400');
+                btn.classList.add('text-slate-500');
+            }
+        }
+
+        // --- MATH DECRYPTION QUESTION GENERATOR (YEAR 6 CORE STANDARDS) ---
+
+        function generateDecryptionQuestion() {
+            const types = [
+                // 1. Equivalent fractions, decimals and percentages
+                () => {
+                    const equivalents = [
+                        { f: "1/4", d: "0.25", p: "25%" },
+                        { f: "3/4", d: "0.75", p: "75%" },
+                        { f: "1/5", d: "0.2", p: "20%" },
+                        { f: "4/5", d: "0.8", p: "80%" },
+                        { f: "1/8", d: "0.125", p: "12.5%" }
+                    ];
+                    const choice = equivalents[Math.floor(Math.random() * equivalents.length)];
+                    const askType = Math.random() > 0.5 ? 'd' : 'p';
+                    
+                    if (askType === 'd') {
+                        return {
+                            text: `Decimal equivalent of fraction ${choice.f}?`,
+                            options: shuffleArray([choice.d, "0.15", "0.45", "0.5"]),
+                            correct: choice.d
+                        };
+                    } else {
+                        return {
+                            text: `Percentage equivalent of fraction ${choice.f}?`,
+                            options: shuffleArray([choice.p, "40%", "15%", "85%"]),
+                            correct: choice.p
+                        };
+                    }
+                },
+                // 2. Simplest Ratio format conversion
+                () => {
+                    const ratios = [
+                        { q: "Simplify Ratio 4 : 12", a: "1 : 3", opts: ["1 : 3", "2 : 3", "1 : 4", "2 : 6"] },
+                        { q: "Simplify Ratio 6 : 9", a: "2 : 3", opts: ["2 : 3", "1 : 3", "3 : 4", "2 : 9"] },
+                        { q: "Simplify Ratio 10 : 25", a: "2 : 5", opts: ["2 : 5", "1 : 5", "2 : 10", "4 : 5"] },
+                        { q: "Simplify Ratio 12 : 18", a: "2 : 3", opts: ["2 : 3", "3 : 4", "1 : 2", "2 : 9"] }
+                    ];
+                    const selection = ratios[Math.floor(Math.random() * ratios.length)];
+                    return {
+                        text: `Calculate: ${selection.q}`,
+                        options: shuffleArray(selection.opts),
+                        correct: selection.a
+                    };
+                },
+                // 3. BODMAS / PEMDAS Order of Operations
+                () => {
+                    const problems = [
+                        { q: "6 + 4 x 3", a: "18", opts: ["18", "30", "24", "13"] },
+                        { q: "15 / (3 + 2)", a: "3", opts: ["3", "7", "5", "1"] },
+                        { q: "(12 - 4) x 3", a: "24", opts: ["24", "16", "20", "8"] },
+                        { q: "20 - 10 / 2", a: "15", opts: ["15", "5", "18", "10"] }
+                    ];
+                    const selection = problems[Math.floor(Math.random() * problems.length)];
+                    return {
+                        text: `Calculate expression: ${selection.q}`,
+                        options: shuffleArray(selection.opts),
+                        correct: selection.a
+                    };
+                },
+                // 4. Single variable linear algebra
+                () => {
+                    const x = Math.floor(Math.random() * 6) + 3; // 3 to 8
+                    const coef = Math.floor(Math.random() * 3) + 2; // 2 to 4
+                    const constant = Math.floor(Math.random() * 8) + 1; // 1 to 8
+                    const result = coef * x + constant;
+                    
+                    const options = [x.toString(), (x + 2).toString(), (x - 1).toString(), (x * 2).toString()];
+                    return {
+                        text: `Solve for x: ${coef}x + ${constant} = ${result}`,
+                        options: shuffleArray(options),
+                        correct: x.toString()
+                    };
+                }
+            ];
+
+            return types[Math.floor(Math.random() * types.length)]();
+        }
+
+        // --- FLYING SLICER COMPACT LABELS ---
+
+        function generateSlicingLabel() {
+            const types = [
+                () => {
+                    const items = ["3+4", "9-2", "2x5", "12/4", "8-3", "5+5", "18/3", "4x3"];
+                    return items[Math.floor(Math.random() * items.length)];
+                },
+                () => {
+                    return String(Math.floor(Math.random() * 89) + 10);
+                },
+                () => {
+                    const fdpList = ["1/2", "0.5", "50%", "1/4", "25%", "3/4", "75%", "1/10"];
+                    return fdpList[Math.floor(Math.random() * fdpList.length)];
+                }
+            ];
+            return types[Math.floor(Math.random() * types.length)]();
+        }
+
+        function shuffleArray(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // --- BLADE THEME CONFIGS ---
+
+        function selectBlade(color) {
+            if (color === 'gold' && highestRecord < 200) return;
+            if (color === 'rainbow' && highestRecord < 500) return;
+
+            selectedBladeColor = color;
+
+            ['cyan', 'pink', 'gold', 'rainbow'].forEach(col => {
+                const el = document.getElementById(`btn-blade-${col}`);
+                if (el) {
+                    el.classList.remove('border-cyan-500', 'border-pink-500', 'border-yellow-400');
+                    el.classList.add('border-slate-800');
+                }
+            });
+
+            const activeEl = document.getElementById(`btn-blade-${color}`);
+            if (activeEl) {
+                activeEl.classList.remove('border-slate-800');
+                const borderClass = color === 'cyan' ? 'border-cyan-500' : color === 'pink' ? 'border-pink-500' : color === 'gold' ? 'border-yellow-400' : 'border-cyan-500';
+                activeEl.classList.add(borderClass);
+            }
+        }
+
+        function updateBladeLocks() {
+            document.getElementById('highest-record').innerText = `HIGH SCORE: ${highestRecord}`;
+
+            const goldBtn = document.getElementById('btn-blade-gold');
+            if (highestRecord >= 200) {
+                goldBtn.classList.remove('opacity-50');
+                goldBtn.title = "UNLOCKED";
+            }
+            const rainbowBtn = document.getElementById('btn-blade-rainbow');
+            if (highestRecord >= 500) {
+                rainbowBtn.classList.remove('opacity-50');
+                rainbowBtn.title = "UNLOCKED";
+            }
+        }
+
+        // --- PRE-STAGE INITIAL BOOT SEQUENCE ---
+
+        function initEnergyChargingBoot() {
+            initialBootSolvedCount = 0;
+            updateBootEnergyUI();
+            document.getElementById('initial-boot-overlay').classList.remove('hidden');
+            nextInitialQuestion();
+        }
+
+        function updateBootEnergyUI() {
+            document.getElementById('initial-stage-text').innerText = `${initialBootSolvedCount} / ${initialBootTarget}`;
+            const percentage = Math.min((initialBootSolvedCount / initialBootTarget) * 100, 100);
+            document.getElementById('boot-energy-bar').style.width = `${percentage}%`;
+            document.getElementById('boot-energy-text').innerText = `${percentage}%`;
+        }
+
+        function nextInitialQuestion() {
+            activeQuestionData = generateDecryptionQuestion();
+            document.getElementById('initial-question-prompt').innerText = activeQuestionData.text;
+
+            const box = document.getElementById('initial-options-box');
+            box.innerHTML = '';
+
+            activeQuestionData.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "bg-slate-950/80 hover:bg-cyan-950/40 border border-slate-800 p-3 rounded-lg font-bold text-xs hover:border-cyan-500 transition duration-150 uppercase tracking-widest text-slate-200";
+                btn.innerText = opt;
+                btn.onclick = () => submitInitialAnswer(opt, btn);
+                box.appendChild(btn);
+            });
+        }
+
+        function submitInitialAnswer(selected, buttonElement) {
+            if (selected === activeQuestionData.correct) {
+                initialBootSolvedCount++;
+                playSound('energy_boot');
+                
+                buttonElement.classList.add('border-green-500', 'bg-green-950/20', 'text-green-400');
+                
+                setTimeout(() => {
+                    updateBootEnergyUI();
+                    if (initialBootSolvedCount >= initialBootTarget) {
+                        // Diagnostic booted successfully! Start Game
+                        document.getElementById('initial-boot-overlay').classList.add('hidden');
+                        startActionGrid();
+                    } else {
+                        nextInitialQuestion();
+                    }
+                }, 400);
+            } else {
+                playSound('slice_wrong');
+                buttonElement.classList.add('border-red-500', 'bg-red-950/20', 'text-red-400');
+                
+                // Little shock effect
+                const overlay = document.getElementById('initial-boot-overlay');
+                overlay.classList.add('shake-active');
+                setTimeout(() => overlay.classList.remove('shake-active'), 200);
+
+                setTimeout(() => {
+                    nextInitialQuestion();
+                }, 400);
+            }
+        }
+
+        // --- MID-GAME REBOOT/PAUSE LOOP ---
+
+        function triggerMidGameFreezePause() {
+            gameActive = false;
+            clearTimeout(launchTimer);
+            playSound('freeze_alert');
+
+            // Show mid game freeze popup
+            document.getElementById('mid-game-freeze-overlay').classList.remove('hidden');
+
+            activeQuestionData = generateDecryptionQuestion();
+            document.getElementById('midgame-question-prompt').innerText = activeQuestionData.text;
+
+            const box = document.getElementById('midgame-options-box');
+            box.innerHTML = '';
+
+            activeQuestionData.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "bg-slate-950/80 hover:bg-amber-950/40 border border-slate-800 p-3 rounded-lg font-bold text-xs hover:border-amber-400 transition duration-150 uppercase tracking-widest text-slate-200";
+                btn.innerText = opt;
+                btn.onclick = () => submitMidGameAnswer(opt, btn);
+                box.appendChild(btn);
+            });
+
+            // Start countdown timer (8 seconds)
+            midgameTimerVal = 8;
+            document.getElementById('midgame-timer').innerText = `${midgameTimerVal}s`;
+            
+            if (midgameTimerId) clearInterval(midgameTimerId);
+            midgameTimerId = setInterval(() => {
+                midgameTimerVal--;
+                document.getElementById('midgame-timer').innerText = `${midgameTimerVal}s`;
+                
+                if (midgameTimerVal <= 0) {
+                    clearInterval(midgameTimerId);
+                    // Timeout drops 1 Life
+                    lives = Math.max(lives - 1, 0);
+                    resumeAfterReboot();
+                }
+            }, 1000);
+        }
+
+        function submitMidGameAnswer(selected, buttonElement) {
+            clearInterval(midgameTimerId);
+            
+            if (selected === activeQuestionData.correct) {
+                // Correct Decryption! Recover 1 lost Life (cap at max 3)
+                lives = Math.min(lives + 1, 3);
+                score += 50; 
+                playSound('energy_boot');
+                buttonElement.classList.add('border-green-500', 'bg-green-950/20', 'text-green-400');
+            } else {
+                // Wrong answer drains 1 Life
+                lives = Math.max(lives - 1, 0);
+                playSound('slice_wrong');
+                buttonElement.classList.add('border-red-500', 'bg-red-950/20', 'text-red-400');
+                
+                const popup = document.getElementById('mid-game-freeze-overlay');
+                popup.classList.add('shake-active');
+                setTimeout(() => popup.classList.remove('shake-active'), 200);
+            }
+
+            setTimeout(() => {
+                resumeAfterReboot();
+            }, 600);
+        }
+
+        function resumeAfterReboot() {
+            document.getElementById('mid-game-freeze-overlay').classList.add('hidden');
+            freezeProgress = 0; // Reset freeze progress bar
+            
+            if (lives <= 0) {
+                endGame();
+                return;
+            }
+
+            // Purge active blocks so player doesn't get instantly hit when resuming
+            flyObjects = [];
+
+            // Resume game action loops
+            gameActive = true;
+            updateHUD();
+            
+            requestAnimationFrame(renderLoop);
+            launchInterval();
+        }
+
+        // --- ENGINE CONTROLS ---
+
+        function showInstructions() {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('instructions-screen').style.display = 'flex';
+        }
+
+        function closeInstructions() {
+            document.getElementById('instructions-screen').style.display = 'none';
+            document.getElementById('start-screen').style.display = 'flex';
+        }
+
+        function resizeCanvas() {
+            canvas.width = playMatrix.clientWidth;
+            canvas.height = playMatrix.clientHeight;
+        }
+
+        window.addEventListener('resize', () => {
+            if (gameActive) resizeCanvas();
+        });
+
+        function startGame() {
+            initAudio();
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'flex';
+
+            resizeCanvas();
+
+            score = 0;
+            combo = 0;
+            maxCombo = 0;
+            lives = 3; 
+            freezeProgress = 0;
+            timeScale = 1.0;
+            document.getElementById('dilation-layer').style.opacity = '0';
+            
+            flyObjects = [];
+            particles = [];
+            shards = [];
+            swipeTrail = [];
+            gameActive = false; // Calibration boot first
+
+            updateHUD();
+            initEnergyChargingBoot();
+        }
+
+        function startActionGrid() {
+            gameActive = true;
+            requestAnimationFrame(renderLoop);
+            launchInterval();
+            if (musicEnabled) {
+                playProceduralMusic();
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('score-display').innerText = String(score).padStart(4, '0');
+            
+            // Re-render Shield Hearts UI
+            const livesContainer = document.getElementById('hud-lives-container');
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                const heart = document.createElement('span');
+                heart.className = `w-3.5 h-3.5 rounded-full transition-all duration-300 ${i < lives ? 'bg-cyan-400 shadow-[0_0_8px_#00f0ff]' : 'bg-slate-800 border border-slate-700'}`;
+                livesContainer.appendChild(heart);
+            }
+
+            // Render freeze charge bar
+            const freezeBar = document.getElementById('hud-freeze-bar');
+            freezeBar.style.width = `${freezeProgress}%`;
+        }
+
+        // --- VELOCITY OBJECT LAUNCHER ---
+
+        function createFlyObject(index, total) {
+            const w = canvas.width;
+            const h = canvas.height;
+
+            const columnWidth = w / (total + 1);
+            const targetX = (index + 1) * columnWidth + (Math.random() * 20 - 10);
+
+            const startY = h + 50;
+            const targetHeightY = h * 0.2 + (Math.random() * (h * 0.3)); 
+            const gravity = 0.15;
+            
+            const dy = startY - targetHeightY;
+            const vy = -Math.sqrt(2 * gravity * dy);
+            
+            const timeToApex = -vy / gravity;
+            const vx = ((w / 2) - targetX) / (timeToApex * (2 + Math.random()));
+
+            // Overhaul: Rare power-up core triggers Matrix Time Dilation
+            const isPowerUp = Math.random() < 0.08; 
+
+            // Procedural Polygonal Meshes (Hexagon=6, Octagon=8, Diamond=4)
+            const sides = [4, 6, 8][Math.floor(Math.random() * 3)];
+
+            flyObjects.push({
+                text: isPowerUp ? "⚡CHRONOS⚡" : generateSlicingLabel(),
+                x: targetX,
+                y: startY,
+                vx: vx,
+                vy: vy,
+                gravity: gravity,
+                radius: 40,
+                sides: sides,
+                sliced: false,
+                isPowerUp: isPowerUp,
+                splitProgress: 0,
+                rotAngle: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() * 0.04 - 0.02)
+            });
+        }
+
+        function launchGroup() {
+            if (!gameActive) return;
+
+            // Velocity launcher count increases gradually with higher scores
+            const count = 2 + Math.floor(Math.min(score / 150, 2));
+            for (let i = 0; i < count; i++) {
+                setTimeout(() => {
+                    if (gameActive) {
+                        createFlyObject(i, count);
+                    }
+                }, i * 250);
+            }
+        }
+
+        let launchTimer = null;
+        function launchInterval() {
+            if (!gameActive) return;
+            
+            launchGroup();
+
+            // Slicing waves adjust to slow motion
+            const nextLaunchDelay = (4200 + Math.random() * 2000) / timeScale;
+            launchTimer = setTimeout(launchInterval, nextLaunchDelay);
+        }
+
+        // --- TIME-DILATION MATRIX SLOW MOTION ---
+
+        function activateTimeDilation() {
+            playSound('dilation_start');
+            timeScale = 0.35; // Drops to 35% speed
+            document.getElementById('dilation-layer').style.opacity = '1';
+
+            if (dilationTimerId) clearTimeout(dilationTimerId);
+            dilationTimerId = setTimeout(() => {
+                timeScale = 1.0;
+                document.getElementById('dilation-layer').style.opacity = '0';
+            }, 6000); // Chronos warp lasts for 6 real-world seconds
+        }
+
+        // --- INTERACTION CONTROLLERS ---
+
+        function handleInteractStart(e) {
+            if (!gameActive) return;
+            const pos = getInteractionPos(e);
+            swipeTrail = [{ x: pos.x, y: pos.y, age: 0 }];
+            playSound('laser_miss');
+        }
+
+        function handleInteractMove(e) {
+            if (!gameActive || swipeTrail.length === 0) return;
+            const pos = getInteractionPos(e);
+            
+            swipeTrail.push({ x: pos.x, y: pos.y, age: 0 });
+
+            if (swipeTrail.length > 20) {
+                swipeTrail.shift();
+            }
+
+            // Create trail ember glow particles
+            if (Math.random() > 0.4) {
+                createTrailSparks(pos.x, pos.y);
+            }
+
+            checkSliceCollisions(swipeTrail[swipeTrail.length - 2], swipeTrail[swipeTrail.length - 1]);
+        }
+
+        function handleInteractEnd() {
+            swipeTrail = [];
+        }
+
+        function getInteractionPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        canvas.addEventListener('mousedown', handleInteractStart);
+        canvas.addEventListener('mousemove', handleInteractMove);
+        window.addEventListener('mouseup', handleInteractEnd);
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleInteractStart(e);
+        });
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            handleInteractMove(e);
+        });
+        canvas.addEventListener('touchend', handleInteractEnd);
+
+        // --- COLLISION INTERSECTORS ---
+
+        function checkSliceCollisions(p1, p2) {
+            if (!p1 || !p2) return;
+
+            flyObjects.forEach(obj => {
+                if (obj.sliced) return;
+
+                const distance = pointToSegmentDistance(obj.x, obj.y, p1.x, p1.y, p2.x, p2.y);
+                if (distance < obj.radius) {
+                    executeSlash(obj);
+                }
+            });
+        }
+
+        function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+            const l2 = dist2(x1, y1, x2, y2);
+            if (l2 === 0) return Math.sqrt(dist2(px, py, x1, y1));
+            let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+            t = Math.max(0, Math.min(1, t));
+            return Math.sqrt(dist2(px, py, x1 + t * (x2 - x1), y1 + t * (y2 - y1)));
+        }
+
+        function dist2(x1, y1, x2, y2) {
+            return (x1 - x2) ** 2 + (y1 - y2) ** 2;
+        }
+
+        function executeSlash(obj) {
+            obj.sliced = true;
+            
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+
+            const mult = Math.min(Math.floor(combo / 10) + 1, 10);
+            score += 10 * mult;
+
+            // Charge freeze meter
+            freezeProgress = Math.min(freezeProgress + 15, 100);
+
+            // Trigger slow motion power-up
+            if (obj.isPowerUp) {
+                activateTimeDilation();
+            }
+
+            playSound('slice_correct');
+            if (combo % 10 === 0) {
+                playSound('combo');
+            }
+
+            // Create colorful explosion shards and splat particles
+            createSplatParticles(obj.x, obj.y, getBladeGlowHex());
+            createShatterShards(obj.x, obj.y, obj.radius, obj.sides, getBladeGlowHex());
+
+            // Trigger mid-game decryption freeze if progress hits 100%
+            if (freezeProgress >= 100) {
+                setTimeout(() => {
+                    if (gameActive) triggerMidGameFreezePause();
+                }, 450);
+            }
+
+            updateHUD();
+        }
+
+        function createSplatParticles(x, y, color) {
+            for (let i = 0; i < 18; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2 + Math.random() * 5;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: 2 + Math.random() * 3,
+                    color: color,
+                    alpha: 1,
+                    decay: 0.02 + Math.random() * 0.02
+                });
+            }
+        }
+
+        // Overhaul: Creates custom geometric polygon shards that spin and fly apart
+        function createShatterShards(x, y, radius, sides, color) {
+            const numShards = sides;
+            for (let i = 0; i < numShards; i++) {
+                const angle = (i / numShards) * Math.PI * 2;
+                const force = 3 + Math.random() * 4;
+                shards.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * force,
+                    vy: Math.sin(angle) * force - 3, // slightly launch upwards
+                    gravity: 0.18,
+                    rotAngle: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() * 0.1 - 0.05),
+                    radius: radius / 2.5,
+                    color: color,
+                    alpha: 1.0,
+                    sides: 3 // shard is a small triangle
+                });
+            }
+        }
+
+        function createTrailSparks(x, y) {
+            particles.push({
+                x: x + (Math.random() * 8 - 4),
+                y: y + (Math.random() * 8 - 4),
+                vx: (Math.random() * 2 - 1),
+                vy: (Math.random() * 2 - 1),
+                radius: 1 + Math.random() * 2,
+                color: getBladeGlowHex(),
+                alpha: 0.8,
+                decay: 0.04
+            });
+        }
+
+        function getBladeGlowHex() {
+            if (selectedBladeColor === 'cyan') return '#00f0ff';
+            if (selectedBladeColor === 'pink') return '#ff007f';
+            if (selectedBladeColor === 'gold') return '#fbbf24';
+            return '#10b981'; // Rainbow default fallback
+        }
+
+        // --- ANIMATION GRAPHICS GAME RENDER LOOP ---
+
+        function renderLoop() {
+            if (!gameActive) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Holographic Matrix grid lines
+            drawBackgroundGrid();
+
+            drawFlyingObjects();
+            drawShatteredShards();
+            drawSwipeTrail();
+            drawParticles();
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        function drawBackgroundGrid() {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(6, 182, 212, 0.04)';
+            ctx.lineWidth = 1;
+
+            const size = 40;
+            // Draw columns
+            for (let x = 0; x < canvas.width; x += size) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            // Draw rows
+            for (let y = 0; y < canvas.height; y += size) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Draws custom geometric wireframe polygons (Hexagons, Octagons, Diamonds)
+        function drawPolygon(centerX, centerY, radius, sides, angle) {
+            ctx.beginPath();
+            for (let i = 0; i < sides; i++) {
+                const currentAngle = angle + (i * 2 * Math.PI / sides);
+                const x = centerX + radius * Math.cos(currentAngle);
+                const y = centerY + radius * Math.sin(currentAngle);
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.closePath();
+        }
+
+        function drawFlyingObjects() {
+            const h = canvas.height;
+
+            for (let i = flyObjects.length - 1; i >= 0; i--) {
+                const obj = flyObjects[i];
+
+                // Physics movement is slowed down in slow motion (Time Dilation)
+                const frameScale = timeScale;
+                obj.vy += obj.gravity * frameScale;
+                obj.x += obj.vx * frameScale;
+                obj.y += obj.vy * frameScale;
+                obj.rotAngle += obj.rotSpeed * frameScale;
+
+                // LOSE 1 LIFE IF ANY BLOCK PASSES OFF-SCREEN UNTOUCHED
+                if (obj.y > h + 100) {
+                    if (!obj.sliced) {
+                        lives--;
+                        combo = 0;
+                        playSound('slice_wrong');
+                        updateHUD();
+                        
+                        // Cabinet visual shake
+                        const cabinet = document.getElementById('arcade-cabinet');
+                        cabinet.classList.add('shake-active');
+                        setTimeout(() => cabinet.classList.remove('shake-active'), 200);
+
+                        // Screen damage red boundary flash
+                        const flash = document.getElementById('flash-layer');
+                        flash.classList.add('flash-active');
+                        setTimeout(() => flash.classList.remove('flash-active'), 300);
+
+                        if (lives <= 0) {
+                            endGame();
+                        }
+                    }
+                    flyObjects.splice(i, 1);
+                    continue;
+                }
+
+                if (obj.sliced) {
+                    // Instantly clean up sliced objects from standard loop (handled by drawShatteredShards now!)
+                    flyObjects.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                
+                // Holographic Glowing wireframe polygon
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = obj.isPowerUp ? '#fbbf24' : '#3b82f6';
+                
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+                ctx.strokeStyle = obj.isPowerUp ? 'rgba(251, 191, 36, 0.9)' : 'rgba(59, 130, 246, 0.85)';
+                ctx.lineWidth = 2.5;
+
+                drawPolygon(obj.x, obj.y, obj.radius, obj.sides, obj.rotAngle);
+                ctx.fill();
+                ctx.stroke();
+
+                // Clear shadow for crisp equation drawing
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = obj.isPowerUp ? '#fbbf24' : '#f8fafc';
+                ctx.font = obj.isPowerUp ? 'bold 11px "Orbitron", sans-serif' : 'bold 14px "Orbitron", sans-serif';
+                ctx.textBaseline = 'middle';
+                ctx.textAlign = 'center';
+                ctx.fillText(obj.text, obj.x, obj.y);
+
+                ctx.restore();
+            }
+        }
+
+        // Renders tumbling wireframe triangular shards spinning away
+        function drawShatteredShards() {
+            const h = canvas.height;
+            const frameScale = timeScale;
+
+            for (let i = shards.length - 1; i >= 0; i--) {
+                const s = shards[i];
+                s.vy += s.gravity * frameScale;
+                s.x += s.vx * frameScale;
+                s.y += s.vy * frameScale;
+                s.rotAngle += s.rotSpeed * frameScale;
+                s.alpha -= 0.015 * frameScale;
+
+                if (s.y > h + 50 || s.alpha <= 0) {
+                    shards.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = s.alpha;
+                ctx.strokeStyle = s.color;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = s.color;
+                ctx.lineWidth = 1.5;
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+
+                drawPolygon(s.x, s.y, s.radius, s.sides, s.rotAngle);
+                ctx.fill();
+                ctx.stroke();
+                
+                ctx.restore();
+            }
+        }
+
+        function drawSwipeTrail() {
+            if (swipeTrail.length < 2) return;
+
+            ctx.save();
+            ctx.shadowBlur = 15;
+            
+            if (selectedBladeColor === 'cyan') {
+                ctx.shadowColor = '#00f0ff';
+                ctx.strokeStyle = '#e0f7fa';
+            } else if (selectedBladeColor === 'pink') {
+                ctx.shadowColor = '#ff007f';
+                ctx.strokeStyle = '#ffe4e1';
+            } else if (selectedBladeColor === 'gold') {
+                ctx.shadowColor = '#fbbf24';
+                ctx.strokeStyle = '#fef3c7';
+            } else if (selectedBladeColor === 'rainbow') {
+                ctx.shadowColor = '#00ffcc';
+                const grad = ctx.createLinearGradient(
+                    swipeTrail[0].x, swipeTrail[0].y, 
+                    swipeTrail[swipeTrail.length-1].x, swipeTrail[swipeTrail.length-1].y
+                );
+                grad.addColorStop(0, '#ef4444');
+                grad.addColorStop(0.5, '#10b981');
+                grad.addColorStop(1, '#3b82f6');
+                ctx.strokeStyle = grad;
+            }
+
+            for (let i = 1; i < swipeTrail.length; i++) {
+                const p1 = swipeTrail[i - 1];
+                const p2 = swipeTrail[i];
+
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.lineWidth = (i / swipeTrail.length) * 6;
+                ctx.stroke();
+            }
+
+            ctx.restore();
+
+            for (let i = swipeTrail.length - 1; i >= 0; i--) {
+                swipeTrail[i].age++;
+                if (swipeTrail[i].age > 15) {
+                    swipeTrail.splice(i, 1);
+                }
+            }
+        }
+
+        function drawParticles() {
+            const frameScale = timeScale;
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * frameScale;
+                p.y += p.vy * frameScale;
+                p.alpha -= p.decay * frameScale;
+
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // --- SYSTEM CLEANUP & SHUTDOWNS ---
+
+        function endGame() {
+            gameActive = false;
+            clearTimeout(launchTimer);
+            clearInterval(midgameTimerId);
+            stopProceduralMusic();
+
+            if (score > highestRecord) {
+                highestRecord = score;
+                try {
+                    localStorage.setItem('neon_slicer_highscore', String(highestRecord));
+                } catch(e){}
+            }
+
+            document.getElementById('initial-boot-overlay').classList.add('hidden');
+            document.getElementById('mid-game-freeze-overlay').classList.add('hidden');
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('game-over-screen').style.display = 'flex';
+
+            document.getElementById('final-score').innerText = String(score).padStart(4, '0');
+            document.getElementById('final-combo').innerText = `x${maxCombo}`;
+            document.getElementById('high-score').innerText = String(highestRecord).padStart(4, '0');
+
+            updateBladeLocks();
+        }
+
+        function restartGame() {
+            document.getElementById('game-over-screen').style.display = 'none';
+            startGame();
+        }
+
+        function goToMenu() {
+            document.getElementById('game-over-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('start-screen').style.display = 'flex';
+            updateBladeLocks();
+        }
+
+        updateBladeLocks();
+
+    </script>
+</body>
+</html>
